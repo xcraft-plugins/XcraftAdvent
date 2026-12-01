@@ -1,13 +1,16 @@
 package de.groovybyte.spigot.xcraftadvent.listener;
 
-import de.groovybyte.spigot.xcraftadvent.CalendarManager;
+import de.groovybyte.spigot.xcraftadvent.CalendarRepository;
+import de.groovybyte.spigot.xcraftadvent.CalendarService;
 import de.groovybyte.spigot.xcraftadvent.IServiceProvider;
 import de.groovybyte.spigot.xcraftadvent.Messages;
-import de.groovybyte.spigot.xcraftadvent.Permissions;
+import de.groovybyte.spigot.xcraftadvent.datechecker.IDateChecker;
 import de.groovybyte.spigot.xcraftadvent.entity.BlockLocation;
-import de.groovybyte.spigot.xcraftadvent.entity.Door;
-import de.groovybyte.spigot.xcraftadvent.entity.ICalendar;
-import org.bukkit.GameMode;
+import de.groovybyte.spigot.xcraftadvent.entity.DoorReward;
+import de.groovybyte.spigot.xcraftadvent.exception.XcraftAdventException;
+import de.groovybyte.spigot.xcraftadvent.PluginConfiguration;
+import de.groovybyte.spigot.xcraftadvent.service.CalendarLocationService;
+import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
@@ -25,14 +28,25 @@ import org.bukkit.inventory.Inventory;
  */
 public class DoorLocationListener implements Listener {
 
-    private final CalendarManager calendarManager;
+    private final CalendarLocationService locations;
+    private final CalendarService calendarService;
+    private final CalendarRepository calendarRepository;
+    private final IDateChecker dateChecker;
+    private final PluginConfiguration pluginConfiguration;
 
     public DoorLocationListener(IServiceProvider services) {
-        this.calendarManager = services.getService(CalendarManager.class);
+        this.locations = services.getRequiredService(CalendarLocationService.class);
+        this.calendarService = services.getRequiredService(CalendarService.class);
+        this.calendarRepository = services.getRequiredService(CalendarRepository.class);
+        this.dateChecker = services.getRequiredService(IDateChecker.class);
+        this.pluginConfiguration = services.getRequiredService(PluginConfiguration.class);
     }
 
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (!pluginConfiguration.isBlockLocationsEnabled()) {
+            return;
+        }
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
@@ -42,10 +56,10 @@ public class DoorLocationListener implements Listener {
         }
 
         BlockLocation blockLocation = BlockLocation.fromLocation(clickedBlock.getLocation());
-        Door door = calendarManager.getDoorByLocation(blockLocation);
-        if (door == null) {
+        if (!locations.hasAssociation(blockLocation)) {
             return;
         }
+        DoorReward door = locations.getDoor(blockLocation);
 
         event.setCancelled(true);
         openCalendarDoor(event.getPlayer(), door);
@@ -53,6 +67,9 @@ public class DoorLocationListener implements Listener {
 
     @EventHandler
     public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!pluginConfiguration.isBlockLocationsEnabled()) {
+            return;
+        }
         HumanEntity playerEntity = event.getPlayer();
         if (!(playerEntity instanceof Player player)) {
             return;
@@ -64,10 +81,10 @@ public class DoorLocationListener implements Listener {
         }
 
         BlockLocation blockLocation = BlockLocation.fromLocation(inventory.getLocation());
-        Door door = calendarManager.getDoorByLocation(blockLocation);
-        if (door == null) {
+        if (!locations.hasAssociation(blockLocation)) {
             return;
         }
+        DoorReward door = locations.getDoor(blockLocation);
 
         event.setCancelled(true);
         openCalendarDoor(player, door);
@@ -80,41 +97,13 @@ public class DoorLocationListener implements Listener {
      * <p>For physical door-locations the calendar inventory is not open,
      * so the calendar state is updated directly without an inventory view.
      */
-    private void openCalendarDoor(Player player, Door door) {
-        // Backward compatibility: accepts either the combined "calendar.ownAndShow"
-        // permission (2.0.0-alpha2 JAR) OR both "calendar.own" AND "calendar.show"
-        // (split permissions for migrated servers).
-        if (!Permissions.hasCalendarAccess(player)) {
-            Messages.send(player, Messages.MSG_MISSING_PERM);
-            return;
-        }
-
-        if (!calendarManager.isActive(player)) {
-            Messages.send(player, Messages.MSG_WRONG_TIME);
-            return;
-        }
-
-        if (!player.getGameMode().equals(GameMode.SURVIVAL)) {
-            Messages.send(player, Messages.MSG_WRONG_GAMEMODE);
-            return;
-        }
-
-        ICalendar calendar = calendarManager.get(player);
-        if (calendar == null) {
-            return;
-        }
-
+    private void openCalendarDoor(Player player, DoorReward door) {
         int day = door.getDay();
-        if (calendar.isOpen(day)) {
-            Messages.send(player, Messages.MSG_OPEN, day);
-        } else if (!calendar.canOpen(day)) {
-            Messages.send(player, Messages.MSG_CLOSED, day);
-        } else {
-           // Physical door location: no calendar inventory is open, so update
-           // the calendar state directly.
-           if (!calendar.open(day)) {
-               Messages.send(player, Messages.MSG_MISSING_CONTENT);
-           }
+        try {
+            calendarService.openDoor(player, day);
+            player.playSound(player.getEyeLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1f);
+        } catch (XcraftAdventException exception) {
+            Messages.sendException(player, exception);
         }
     }
 }

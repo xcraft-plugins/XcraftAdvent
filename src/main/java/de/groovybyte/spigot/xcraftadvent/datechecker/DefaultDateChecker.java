@@ -1,6 +1,7 @@
-package de.groovybyte.spigot.xcraftadvent;
+package de.groovybyte.spigot.xcraftadvent.datechecker;
 
 import com.google.common.collect.Range;
+
 import java.time.Clock;
 import java.time.Month;
 import java.time.MonthDay;
@@ -18,7 +19,7 @@ public class DefaultDateChecker implements IDateChecker {
     public DefaultDateChecker(Clock clock) {
         this.clock = clock;
     }
-    
+
     private MonthDay currentMonthDay() {
         return MonthDay.now(clock);
     }
@@ -33,17 +34,17 @@ public class DefaultDateChecker implements IDateChecker {
     }
 
     @Override
-    public boolean isCalendarTime() {
+    public boolean isActive() {
         return isDecember();
     }
-    
+
     @Override
     public boolean canCreateNewCalendar() {
-        return isCalendarTime() && calendarCreationDates.contains(getDayOfMonth());
+        return isActive() && calendarCreationDates.contains(getDayOfMonth());
     }
 
     @Override
     public boolean canOpenExistingCalendar() {
-        return isCalendarTime() && calendarOpeningDates.contains(getDayOfMonth());
+        return isActive() && calendarOpeningDates.contains(getDayOfMonth());
     }
 }

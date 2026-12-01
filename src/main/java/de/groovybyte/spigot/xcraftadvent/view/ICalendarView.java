@@ -1,13 +1,21 @@
 package de.groovybyte.spigot.xcraftadvent.view;
 
-import de.groovybyte.spigot.xcraftadvent.entity.ICalendar;
+import de.groovybyte.spigot.xcraftadvent.entity.CalendarState;
 
 public interface ICalendarView {
-	public ICalendar getCalendar();
+    /**
+     * @return the calendar state displayed by this view
+     */
+    CalendarState getCalendar();
 
-	public void show();
+    /**
+     * Opens this view for its owner.
+     */
+    void show();
 
-	public void update();
+    /**
+     * Refreshes the rendered calendar state.
+     */
+    void update();
 
-	public void openDoor(int day);
 }

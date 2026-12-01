@@ -1,21 +1,24 @@
 package de.groovybyte.spigot.xcraftadvent.entity;
 
-import java.util.Objects;
 import org.bukkit.Location;
 import org.bukkit.World;
+
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Lightweight representation of a block position in the world.
  * Used as a key in the door-locations map to associate physical
  * chest positions with advent calendar doors.
  */
-public record BlockLocation(World world, int x, int y, int z) {
+public record BlockLocation(@Nullable World world, int x, int y, int z) {
 
     /**
      * Creates a BlockLocation from a Bukkit Location, snapping to block coordinates.
      */
     public static BlockLocation fromLocation(Location location) {
-        return new BlockLocation(location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        World world = Objects.requireNonNull(location.getWorld());
+        return new BlockLocation(world, location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
     /**

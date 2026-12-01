@@ -1,14 +1,8 @@
 package de.groovybyte.spigot.xcraftadvent;
 
-import de.groovybyte.spigot.xcraftadvent.entity.BlockLocation;
-import de.groovybyte.spigot.xcraftadvent.entity.Door;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.logging.Level;
-import java.util.stream.Collectors;
+import de.groovybyte.spigot.xcraftadvent.entity.DoorReward;
+import de.groovybyte.spigot.xcraftadvent.service.CalendarLocationService;
+import de.groovybyte.spigot.xcraftadvent.utils.ItemUtils;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -17,6 +11,16 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.jspecify.annotations.Nullable;
+import java.util.Objects;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.stream.Collectors;
 
 public class CalendarEditor {
 
@@ -24,19 +28,26 @@ public class CalendarEditor {
     //p.setMetadata("calendarEditing", new FixedMetadataValue(this.plugin, true));
 
     protected final XcraftAdvent plugin;
-    protected final CalendarManager calendarManager;
-    protected Player player = null;
+    protected final CalendarRewards rewards;
+    protected final CalendarLocationService locations;
+    protected final PluginConfiguration pluginConfiguration;
+    protected final java.util.logging.Logger logger;
+    protected @Nullable Player player = null;
     protected final Inventory inventory;
     protected int editingDay;
 
-    public CalendarEditor(XcraftAdvent plugin, CalendarManager calendarManager) {
-        this.plugin = plugin;
-        this.calendarManager = calendarManager;
+    public CalendarEditor(IServiceProvider services) {
+        this.plugin = (XcraftAdvent) services.getRequiredService(JavaPlugin.class);
+        this.rewards = services.getRequiredService(CalendarRewards.class);
+        this.locations = services.getRequiredService(CalendarLocationService.class);
+        this.pluginConfiguration = services.getRequiredService(PluginConfiguration.class);
+        this.logger = services.getRequiredService(java.util.logging.Logger.class);
         this.inventory = plugin.getServer().createInventory(null, InventoryType.CHEST, Messages.INV_FILL);
     }
 
-    protected Door getDoor(int day) {
-        return this.calendarManager.doors[day - 1];
+    protected DoorReward getDoor(int day) {
+        return this.rewards.get(day).orElseThrow(
+                () -> new IllegalArgumentException("Not a calendar door: " + day));
     }
 
     protected boolean inSelectionInv() {
@@ -47,12 +58,12 @@ public class CalendarEditor {
         ItemStack[] content = new ItemStack[24];
         ItemStack item;
         ItemMeta meta;
-        Door door;
+        DoorReward door;
         for (int day = 1; day <= 24; day++) {
             door = this.getDoor(day);
 
             item = new ItemStack(door.isEmpty() ? Material.COBWEB : Material.CHEST, 1);
-            meta = item.getItemMeta();
+            meta = Objects.requireNonNull(item.getItemMeta());
 
             List<String> lore = new ArrayList<>();
             if (door.isEmpty()) {
@@ -69,7 +80,7 @@ public class CalendarEditor {
                     lore.add("führt " + door.getCommands().length + " Commands aus");
                 }
             }
-            meta.setDisplayName(String.format(Messages.ITEM_EDIT_DAY, Integer.toString(day)));
+            meta.setDisplayName(String.format(Messages.ITEM_EDIT_DAY, day));
             meta.setLore(lore);
 
             item.setItemMeta(meta);
@@ -80,18 +91,18 @@ public class CalendarEditor {
     }
 
     protected void setDayInv(int day) {
-        Door door = this.getDoor(day);
+        DoorReward door = this.getDoor(day);
         this.inventory.setContents(door.getItems());
         this.editingDay = day;
     }
 
     public void clearCommands(int day) {
-        this.calendarManager.config.set("rewards.door" + day + ".commands", null);
-        this.calendarManager.doors[day - 1].update(this.calendarManager.config);
+        pluginConfiguration.getConfiguration().set("rewards.door" + day + ".commands", null);
+        this.rewards.load(pluginConfiguration.getConfiguration());
         try {
-            this.calendarManager.config.save(this.calendarManager.cfgFile);
+            this.pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 
@@ -100,14 +111,14 @@ public class CalendarEditor {
         if (command.isEmpty()) {
             return;
         }
-        List<String> commands = this.calendarManager.config.getStringList("rewards.door" + day + ".commands");
+        List<String> commands = pluginConfiguration.getConfiguration().getStringList("rewards.door" + day + ".commands");
         commands.add(command);
-        this.calendarManager.config.set("rewards.door" + day + ".commands", commands);
-        this.calendarManager.doors[day - 1].update(this.calendarManager.config);
+        pluginConfiguration.getConfiguration().set("rewards.door" + day + ".commands", commands);
+        this.rewards.load(pluginConfiguration.getConfiguration());
         try {
-            this.calendarManager.config.save(this.calendarManager.cfgFile);
+            this.pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 
@@ -116,21 +127,21 @@ public class CalendarEditor {
      * list (item1, item2, ...).
      */
     public void addItem(int day, ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) {
+        if (ItemUtils.isEmpty(item)) {
             return;
         }
         int itemNumber = 1;
         String path = "rewards.door" + day + ".item" + itemNumber;
-        while (this.calendarManager.config.contains(path)) {
+        while (pluginConfiguration.getConfiguration().contains(path)) {
             itemNumber++;
             path = "rewards.door" + day + ".item" + itemNumber;
         }
-        this.calendarManager.config.set(path, item);
-        this.calendarManager.doors[day - 1].update(this.calendarManager.config);
+        pluginConfiguration.getConfiguration().set(path, item);
+        this.rewards.load(pluginConfiguration.getConfiguration());
         try {
-            this.calendarManager.config.save(this.calendarManager.cfgFile);
+            this.pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 
@@ -140,16 +151,16 @@ public class CalendarEditor {
     public void clearItems(int day) {
         int itemNumber = 1;
         String path = "rewards.door" + day + ".item" + itemNumber;
-        while (this.calendarManager.config.contains(path)) {
-            this.calendarManager.config.set(path, null);
+        while (pluginConfiguration.getConfiguration().contains(path)) {
+            pluginConfiguration.getConfiguration().set(path, null);
             itemNumber++;
             path = "rewards.door" + day + ".item" + itemNumber;
         }
-        this.calendarManager.doors[day - 1].update(this.calendarManager.config);
+        this.rewards.load(pluginConfiguration.getConfiguration());
         try {
-            this.calendarManager.config.save(this.calendarManager.cfgFile);
+            this.pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 
@@ -173,26 +184,26 @@ public class CalendarEditor {
     }
 
     public boolean isEditing(Player player) {
-        return (this.player == null) ? false : this.player.equals(player);
+        return this.player != null && this.player.equals(player);
     }
 
     public void stopEditing() {
         if (!this.inSelectionInv()) {
-            List<ItemStack> items = Arrays
-                    .asList(this.inventory.getContents())
-                    .stream()
-                    .filter((ItemStack itemStack) -> (itemStack != null))
-                    .filter((ItemStack itemStack) -> itemStack.getType() != Material.AIR && itemStack.getAmount() > 0)
+            List<ItemStack> items = Arrays.stream(this.inventory.getContents())
+                    .filter(itemStack -> !ItemUtils.isEmpty(itemStack))
+                    .map(ItemUtils::copy)
                     .collect(Collectors.toList());
             for (int index = 0; index < items.size(); index++) {
-                this.calendarManager.config.set("rewards.door" + this.editingDay + ".item" + (index + 1), items.get(index));
+                pluginConfiguration.getConfiguration().set(
+                        "rewards.door" + this.editingDay + ".item" + (index + 1),
+                        items.get(index));
             }
-            this.calendarManager.doors[this.editingDay - 1].update(this.calendarManager.config);
+            this.rewards.load(pluginConfiguration.getConfiguration());
 
             try {
-                this.calendarManager.config.save(this.calendarManager.cfgFile);
+                this.pluginConfiguration.save();
             } catch (IOException exception) {
-                this.plugin.getLogger().log(Level.WARNING, "config io error");
+                this.logger.log(Level.WARNING, "config io error");
             }
         }
         this.player = null;
@@ -201,41 +212,38 @@ public class CalendarEditor {
     /**
      * Adds a physical chest location for a door day.
      * The location is stored in config under {@code rewards.doorN.locations}
-     * and registered in the {@code doorLocations} map.
+     * and registered in {@link CalendarLocationService}.
      */
     public void addDoorInventoryHolder(int day, Location location) {
         String key = "rewards.door" + day + ".locations";
         @SuppressWarnings("unchecked")
-        List<Location> locations = (List<Location>) (List<?>) calendarManager.config.getList(key);
+        List<Location> locations = (List<Location>) pluginConfiguration.getConfiguration().getList(key);
         if (locations == null) {
             locations = new ArrayList<>();
         }
         locations.add(location);
-        calendarManager.config.set(key, locations);
-        calendarManager.doorLocations.put(BlockLocation.fromLocation(location), day);
+        pluginConfiguration.getConfiguration().set(key, locations);
+        this.locations.associate(location, day);
         try {
-            calendarManager.config.save(calendarManager.cfgFile);
+            pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 
     /**
      * Removes all physical chest locations for a door day.
-     * Clears the config key and removes matching entries from the
-     * {@code doorLocations} map.
+     * Clears the config key and removes matching entries from
+     * {@link CalendarLocationService}.
      */
     public void clearDoorInventoryHolder(int day) {
         String key = "rewards.door" + day + ".locations";
-        calendarManager.config.set(key, null);
-        calendarManager.doorLocations.entrySet().removeIf(entry -> {
-            Integer doorDay = entry.getValue();
-            return doorDay == day;
-        });
+        pluginConfiguration.getConfiguration().set(key, null);
+        this.locations.clear(day);
         try {
-            calendarManager.config.save(calendarManager.cfgFile);
+            pluginConfiguration.save();
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "config io error");
+            this.logger.log(Level.WARNING, "config io error");
         }
     }
 }
