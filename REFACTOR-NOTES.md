@@ -3,7 +3,7 @@
 ## Current state (2026-11-19)
 
 - Layered architecture on branch `main`: `IServiceProvider` (Guava
-  `ClassToInstanceMap`), `ICalendarRepository`/`CalendarLoader`,
+  `ClassToInstanceMap`), `ICalendarRepository`/`CalendarRepository`,
   `PlayerCalendar implements ICalendar`, dedicated listeners
   (`InventoryListener`, `ConnectionListener`, `DoorLocationListener`),
   command handling in `CalendarCommandExecutor`.
