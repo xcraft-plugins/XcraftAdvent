@@ -2,17 +2,24 @@ import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import fr.il_totore.manadrop.Permission
 import de.groovybyte.spigot.xcraftadvent.PluginConstants as BuildPluginConstants
+import net.ltgt.gradle.errorprone.CheckSeverity
+import net.ltgt.gradle.errorprone.ErrorProneOptions
+import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.jvm.tasks.Jar
 
 plugins {
     java
     alias(libs.plugins.spigot.manadrop)
 
     alias(libs.plugins.versions.updater)
+    alias(libs.plugins.errorprone)
     idea
 }
 
-group = "de.groovybyte.spigot.xcraftadvent"
-version = "1.5.0"
+val packageRoot = "de.groovybyte.spigot.xcraftadvent"
+group = packageRoot
+version = "2.0.0"
 
 repositories {
     mavenCentral()
@@ -30,6 +37,11 @@ dependencies {
     compileOnly(libs.google.guava)
     compileOnly(libs.apache.commons.lang3)
 
+    implementation(libs.jspecify)
+
+    errorprone(libs.error.prone.core)
+    errorprone(libs.nullaway)
+
     // spigot is compileOnly for the plugin jar, but the tests need the API
     testImplementation(libs.spigot)
 
@@ -39,12 +51,6 @@ dependencies {
 }
 
 tasks {
-    java {
-        toolchain {
-            languageVersion = JavaLanguageVersion.of(25)
-        }
-    }
-
     spigot {
         desc {
             // Reverted to match the released 2.0.0-alpha2 JAR metadata
@@ -99,6 +105,25 @@ tasks {
     buildTools {
         versions("26.3")
         workDir = projectDir.resolve("server/")
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    named<Jar>("jar") {
+        dependsOn("spigotPlugin")
+        from(rootProject.file("CHANGELOG.md"))
+    }
+
+    withType<JavaCompile>().configureEach {
+        (options as ExtensionAware).extensions.configure(ErrorProneOptions::class.java) {
+            check("NullAway", CheckSeverity.ERROR)
+            option("NullAway:AnnotatedPackages", packageRoot)
+            option("NullAway:JSpecifyMode", "true")
+        }
     }
 
     withType<DependencyUpdatesTask> {
