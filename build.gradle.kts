@@ -1,12 +1,13 @@
 import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 import fr.il_totore.manadrop.Permission
+import de.groovybyte.spigot.xcraftadvent.PluginConstants
 
 plugins {
     java
-    id("fr.il_totore.manadrop") version "0.4.3"
+    alias(libs.plugins.spigot.manadrop)
 
-    id("com.github.ben-manes.versions") version "0.51.0"
-    id("se.ascp.gradle.gradle-versions-filter") version "0.1.16"
+    alias(libs.plugins.versions.updater)
     idea
 }
 
@@ -16,91 +17,104 @@ version = "1.5.0"
 repositories {
     mavenCentral()
     maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
-    /*
-    As Spigot-API depends on the BungeeCord ChatComponent-API,
-    we need to add the Sonatype OSS repository, as Gradle,
-    in comparison to maven, doesn't want to understand the ~/.m2
-    directory unless added using mavenLocal(). Maven usually just gets
-    it from there, as most people have run the BuildTools at least once.
-    This is therefore not needed if you're using the full Spigot/CraftBukkit,
-    or if you're using the Bukkit API.
-    */
-    maven("https://oss.sonatype.org/content/repositories/snapshots")
-    maven("https://oss.sonatype.org/content/repositories/central")
     mavenLocal()
 }
 
+// The shared command/permission constants live in buildSrc so this build
+// script can reference them; adding the same source directory to the main
+// source set compiles the identical class into the plugin jar as well.
+sourceSets {
+    main {
+        java {
+            srcDir("buildSrc/src/main/java")
+        }
+    }
+}
+
 dependencies {
-    compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
+    compileOnly(libs.spigot)
 
-    implementation("com.google.guava:guava:33.3.1-jre")
+    compileOnly(libs.google.guava)
+    compileOnly(libs.apache.commons.lang3)
 
-    val junitVersion = "5.11.3"
-    testImplementation(platform("org.junit:junit-bom:$junitVersion"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
+    // spigot is compileOnly for the plugin jar, but the tests need the API
+    testImplementation(libs.spigot)
+
+    testImplementation(platform(libs.junit.platform))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
 }
 
 tasks {
     java {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(21)
+            languageVersion = JavaLanguageVersion.of(25)
         }
     }
 
     spigot {
         desc {
-            authors("Salami555")
-            description("Adventskalender-Plugin")
+            // Reverted to match the released 2.0.0-alpha2 JAR metadata
+            authors("ShirleyNekoDev")
+            description("Advent calendar plugin.")
 
             main("de.groovybyte.spigot.xcraftadvent.XcraftAdvent")
-            apiVersion("1.21")
+            // valid api-versions are 1.13 up to the running server version
+            // (see the PaperMC plugin.yml docs); 26.3 matches the spigot-api
+            apiVersion("26.3")
 
             command {
-                named("adventskalender")
-                aliases("xmas", "advent")
-                description("Öffnet den Adventskalender")
-                usage("/advent")
-                permission("calender.ownAndShow")
+                named(PluginConstants.COMMAND_LABEL)
+                aliases(*PluginConstants.COMMAND_ALIASES)
+                description(PluginConstants.COMMAND_DESCRIPTION)
+                usage(PluginConstants.COMMAND_USAGE)
+                // Backward compatibility: the 2.0.0-alpha2 JAR used "calendar.ownAndShow"
+                // as the command permission. Existing servers may have granted this exact
+                // node via LuckPerms or similar. At runtime, the plugin checks both
+                // calendar.own AND calendar.show individually (see CalendarCommandExecutor).
+                permission(PluginConstants.PERMISSION_OWN_AND_SHOW)
             }
 
             permission {
-                named("calendar.admin.showAny")
-                description("Benötigt, um fremde Adventskalenders anzuzeigen")
-                defaultType(Permission.DefaultType.GRANT_OP)
-            }
-
-            permission {
-                named("calendar.ownAndShow")
-                description("Benötigt, um Adventskalenders zu besitzen und anzuzeigen")
+                named(PluginConstants.PERMISSION_OWN_CALENDAR)
+                description(PluginConstants.PERMISSION_OWN_CALENDAR_DESCRIPTION)
                 defaultType(Permission.DefaultType.GRANT_PLAYER)
             }
 
             permission {
-                named("calendar.openDoors")
-                description("Ermöglicht das Öffnen von Türchen")
+                named(PluginConstants.PERMISSION_SHOW_CALENDAR)
+                description(PluginConstants.PERMISSION_SHOW_CALENDAR_DESCRIPTION)
+                defaultType(Permission.DefaultType.GRANT_PLAYER)
+            }
+
+            permission {
+                named(PluginConstants.PERMISSION_OPEN_CALENDAR_DOORS)
+                description(PluginConstants.PERMISSION_OPEN_CALENDAR_DOORS_DESCRIPTION)
                 defaultType(Permission.DefaultType.GRANT_OP)
             }
         }
     }
 
     buildTools {
-        versions("1.21")
+        versions("26.3")
         workDir = projectDir.resolve("server/")
     }
 
     withType<DependencyUpdatesTask> {
         gradleReleaseChannel = "current"
-        versionsFilter {
-            exclusiveQualifiers.addAll("ea", "alpha", "beta", "b", "Final", "RELEASE", "RC", "RC\\d+")
-        }
     }
 
     test {
-        enableAssertions = true
+        useJUnitPlatform()
+
         testLogging {
             showStandardStreams = true
+            events(
+                TestLogEvent.PASSED,
+                TestLogEvent.SKIPPED,
+                TestLogEvent.FAILED
+            )
         }
-        useJUnitPlatform()
     }
 }
 
