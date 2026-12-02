@@ -23,27 +23,11 @@ import java.util.logging.Logger;
 
 public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
 
-    public final static boolean DEBUG = true;
     public final static String CALENDAR_COMMAND_LABEL = PluginConstants.COMMAND_LABEL;
-
-    // TODO: ENABLE_COMMAND_CALENDAR_ANNOUNCEMENT — when enabled, /advent should display
-    // a calendar announcement message (current date, doors remaining) instead of
-    // opening the inventory GUI. The JAR had this flag hardcoded to false.
-    // public final static boolean ENABLE_COMMAND_CALENDAR_ANNOUNCEMENT = false;
-
-    // TODO: ENABLE_COMMAND_CALENDAR_VIEW — when enabled, /advent should use an
-    // alternative calendar view implementation abstracted from the inventory GUI.
-    // ICalendarView / InventoryCalendarView provide the concrete calendar view.
-    // The JAR had this flag hardcoded to false.
-    // public final static boolean ENABLE_COMMAND_CALENDAR_VIEW = false;
 
     private final ClassToInstanceMap<Object> services = MutableClassToInstanceMap.create();
 
     public XcraftAdvent() {
-        registerService(IDateChecker.class, DEBUG
-                ? new DebugDateChecker()
-                : new DefaultDateChecker()
-        );
     }
 
     @Override
@@ -78,23 +62,27 @@ public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
                 new File(pluginFolder, "calendar.cfg"));
         registerService(PluginConfiguration.class, pluginConfiguration);
 
+        try {
+            pluginConfiguration.load(this);
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException exception) {
+            getLogger().log(Level.WARNING, "IO error with save-file while loading: {0}", exception.getLocalizedMessage());
+        }
+
+        registerService(IDateChecker.class,
+                pluginConfiguration.isDebugEnabled()
+                        ? new DebugDateChecker()
+                        : new DefaultDateChecker());
+
         CalendarEditor calendarEditor = new CalendarEditor(this);
         registerService(CalendarEditor.class, calendarEditor);
-
         CalendarRepository calendarRepository = new CalendarRepository(this,
                 new File(pluginFolder, "players.data"));
         registerService(CalendarRepository.class, calendarRepository);
         registerService(CalendarService.class, new CalendarService(this));
 
-//        if (!DateChecker.isDecember()) {
-//            this.log(Level.WARNING, "this month is not december, the plugin will be disabled");
-//            this.getPluginLoader().disablePlugin(this);
-//            return;
-//        }
         try {
-            pluginConfiguration.load(this);
             calendarRepository.load();
-        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException exception) {
+        } catch (IOException exception) {
             getLogger().log(Level.WARNING, "IO error with save-file while loading: {0}", exception.getLocalizedMessage());
         }
 

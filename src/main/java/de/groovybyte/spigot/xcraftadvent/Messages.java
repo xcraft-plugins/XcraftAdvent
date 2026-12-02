@@ -30,6 +30,8 @@ public final class Messages {
     public final static String MSG_CLOSED = "Du darfst das Türchen Nummer %d noch nicht öffnen!";
     public final static String MSG_OPENING = "Du hast Türchen Nummer %d geöffnet!";
     public final static String MSG_OVERFLOW = "Dein Inventar ist voll. Der Türcheninhalt hat sich um dich herum verteilt.";
+    public final static String MSG_FULL_INVENTORY_FAIL =
+            "Dein Inventar ist voll. Das Türchen wurde nicht geöffnet.";
     public final static String MSG_MISSING_PERM = "Du darfst das leider nicht tun! (Versuche es nochmal in der Hauptwelt)";
     public final static String MSG_MISSING_CONTENT = "Die faulen Admins haben das Türchen noch nicht gefüllt ;)";
     public final static String MSG_WRONG_TIME = "Du kannst den Adventskalender nicht mehr öffnen.";
@@ -87,8 +89,13 @@ public final class Messages {
             send(player, MSG_CLOSED, closed.getDay());
         } else if (exception instanceof DoorNotFilledException) {
             send(player, MSG_MISSING_CONTENT);
-        } else if (exception instanceof RewardInventoryException) {
-            send(player, MSG_OVERFLOW);
+        } else if (exception instanceof RewardInventoryException inventoryException) {
+            if (inventoryException.getAction()
+                    == PluginConfiguration.FullInventoryAction.DROP_ITEMS) {
+                send(player, MSG_OVERFLOW);
+            } else {
+                send(player, MSG_FULL_INVENTORY_FAIL);
+            }
         } else if (exception instanceof MissingPermissionException) {
             send(player, MSG_MISSING_PERM);
         } else if (exception instanceof NoActiveCalendarException) {

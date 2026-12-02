@@ -90,7 +90,7 @@ public record DoorReward(int day, List<ItemStack> rewardItems,
             simulation.setContents(player.getInventory().getContents());
             if (!simulation.addItem(copies).isEmpty()) {
                 if (fullInventoryAction == FullInventoryAction.FAIL_OPENING) {
-                    throw new RewardInventoryException(day);
+                    throw new RewardInventoryException(day, fullInventoryAction);
                 }
             }
         }

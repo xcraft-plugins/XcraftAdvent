@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -25,8 +26,8 @@ public class CalendarRepository {
     protected final JavaPlugin plugin;
     protected final IDateChecker dateChecker;
     protected final File saveFile;
-    protected final Map<UUID, Integer> data = Collections.synchronizedMap(new HashMap<>(128));
-    protected final Map<UUID, CalendarState> activePlayers = new HashMap<>(32);
+    protected final Map<UUID, Integer> data = new ConcurrentHashMap<>(128);
+    protected final Map<UUID, CalendarState> activePlayers = new ConcurrentHashMap<>(32);
 
     public CalendarRepository(IServiceProvider services, File saveFile) {
         this.dateChecker = services.getRequiredService(IDateChecker.class);
@@ -66,18 +67,27 @@ public class CalendarRepository {
      * @throws IOException if the player data file cannot be written
      */
     public void save() throws IOException {
-        long startTime = System.currentTimeMillis();
+        saveSnapshot(createSnapshot());
+    }
+
+    private Map<UUID, Integer> createSnapshot() {
+        Map<UUID, Integer> snapshot = new HashMap<>(data);
         activePlayers.forEach((playerId, calendar) ->
-                data.put(playerId, calendar.getOpenStatus()));
+                snapshot.put(playerId, calendar.getOpenStatus()));
+        return snapshot;
+    }
+
+    private void saveSnapshot(Map<UUID, Integer> snapshot) throws IOException {
+        long startTime = System.currentTimeMillis();
         try (FileWriter writer = new FileWriter(saveFile, false)) {
-            for (Map.Entry<UUID, Integer> entry : data.entrySet()) {
+            for (Map.Entry<UUID, Integer> entry : snapshot.entrySet()) {
                 writer.write(String.format("%s:%x\n",
                         CalendarStateSerdes.serializePlayerId(entry.getKey()),
                         entry.getValue()));
             }
         }
         logger.log(Level.INFO,
-                "Saved (" + data.size() + " players) in "
+                "Saved (" + snapshot.size() + " players) in "
                         + (System.currentTimeMillis() - startTime) + "ms");
     }
 
@@ -166,9 +176,10 @@ public class CalendarRepository {
         CalendarState calendar = activePlayers.remove(playerId);
         if (calendar != null) {
             data.put(playerId, calendar.getOpenStatus());
+            Map<UUID, Integer> snapshot = createSnapshot();
             plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
-                    save();
+                    saveSnapshot(snapshot);
                 } catch (IOException exception) {
                     logger.log(Level.WARNING,
                             "IO error with save-file while saving: {0}",

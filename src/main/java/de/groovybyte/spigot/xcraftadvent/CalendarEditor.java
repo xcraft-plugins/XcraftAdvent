@@ -189,10 +189,17 @@ public class CalendarEditor {
 
     public void stopEditing() {
         if (!this.inSelectionInv()) {
+            int MAX_INVENTORY_SLOTS = 54;
             List<ItemStack> items = Arrays.stream(this.inventory.getContents())
                     .filter(itemStack -> !ItemUtils.isEmpty(itemStack))
                     .map(ItemUtils::copy)
-                    .collect(Collectors.toList());
+                    .limit(MAX_INVENTORY_SLOTS)
+                    .toList();
+            for (int itemNumber = 1; itemNumber <= MAX_INVENTORY_SLOTS; itemNumber++) {
+                String path = "rewards.door" + this.editingDay
+                        + ".item" + itemNumber;
+                pluginConfiguration.getConfiguration().set(path, null);
+            }
             for (int index = 0; index < items.size(); index++) {
                 pluginConfiguration.getConfiguration().set(
                         "rewards.door" + this.editingDay + ".item" + (index + 1),

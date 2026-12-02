@@ -19,6 +19,9 @@ features:
 
 rewards:
   fullInventoryAction: FAIL_OPENING
+
+debug:
+  enabled: false
 ```
 
 ### `features.enableInventoryView`
@@ -49,6 +52,13 @@ Allowed values:
 The default is `FAIL_OPENING`.
 
 Invalid values fall back to `FAIL_OPENING`.
+
+## `debug.enabled`
+
+When `true`, the plugin uses `DebugDateChecker` instead of the real date checker.
+The debug checker allows calendar access and reports door day `1`.
+
+The default is `false`. Use this only for local testing.
 
 ## Door rewards
 

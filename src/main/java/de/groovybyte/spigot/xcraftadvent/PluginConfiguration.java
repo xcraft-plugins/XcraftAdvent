@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Owns loading, saving, and refreshing the plugin YAML configuration.
@@ -16,6 +17,7 @@ public class PluginConfiguration {
     public static final String ENABLE_INVENTORY_VIEW = "features.enableInventoryView";
     public static final String ENABLE_BLOCK_LOCATIONS = "features.enableBlockLocations";
     public static final String FULL_INVENTORY_ACTION = "rewards.fullInventoryAction";
+    public static final String DEBUG_ENABLED = "debug.enabled";
 
     public enum FullInventoryAction {
         DROP_ITEMS,
@@ -47,6 +49,7 @@ public class PluginConfiguration {
         configuration.addDefault(ENABLE_BLOCK_LOCATIONS, false);
         configuration.addDefault(FULL_INVENTORY_ACTION,
                 FullInventoryAction.FAIL_OPENING.name());
+        configuration.addDefault(DEBUG_ENABLED, false);
         configuration.options().copyDefaults(true);
         save();
         services.getRequiredService(CalendarRewards.class).load(configuration);
@@ -75,9 +78,13 @@ public class PluginConfiguration {
                 FULL_INVENTORY_ACTION,
                 FullInventoryAction.FAIL_OPENING.name());
         try {
-            return FullInventoryAction.valueOf(value.trim().toUpperCase());
+            return FullInventoryAction.valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException exception) {
             return FullInventoryAction.FAIL_OPENING;
         }
+    }
+
+    public boolean isDebugEnabled() {
+        return configuration.getBoolean(DEBUG_ENABLED, false);
     }
 }
