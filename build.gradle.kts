@@ -47,6 +47,7 @@ dependencies {
 
     testImplementation(platform(libs.junit.platform))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockito.core)
     testRuntimeOnly(libs.junit.launcher)
 }
 
@@ -132,6 +133,9 @@ tasks {
 
     test {
         useJUnitPlatform()
+        val mockitoCore = configurations.testRuntimeClasspath.get().files
+            .single { it.name.startsWith("mockito-core-") }
+        jvmArgs("-javaagent:${mockitoCore.absolutePath}")
 
         testLogging {
             showStandardStreams = true
