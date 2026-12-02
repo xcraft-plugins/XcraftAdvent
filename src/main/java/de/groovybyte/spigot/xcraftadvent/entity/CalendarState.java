@@ -2,7 +2,9 @@ package de.groovybyte.spigot.xcraftadvent.entity;
 
 import org.bukkit.entity.Player;
 
+import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
  * Holds the player-specific opened-door state of an advent calendar.
@@ -56,12 +58,36 @@ public final class CalendarState {
      * @return true when an unopened reached door exists
      */
     public boolean hasClosedDoors(int currentDay) {
-        for (int day = 1; day <= Math.min(currentDay, 24); day++) {
-            if (!isOpen(day)) {
-                return true;
-            }
-        }
-        return false;
+        return getNumberOfOpenableDays(currentDay) > 0;
+    }
+
+    /**
+     * Returns the first reached day that has not been opened.
+     *
+     * @param currentDay current calendar day
+     * @return the first unopened reached day, or empty
+     */
+    public OptionalInt getFirstUnopenedDay(int currentDay) {
+        return openableDays(currentDay)
+                .filter(day -> !isOpen(day))
+                .findFirst();
+    }
+
+    /**
+     * Counts reached days that have not been opened.
+     *
+     * @param currentDay current calendar day
+     * @return number of unopened reached days
+     */
+    public int getNumberOfOpenableDays(int currentDay) {
+        return (int) openableDays(currentDay)
+                .filter(day -> !isOpen(day))
+                .count();
+    }
+
+    private IntStream openableDays(int currentDay) {
+        int lastDay = Math.clamp(currentDay, 0, 24);
+        return IntStream.rangeClosed(1, lastDay);
     }
 
     public boolean isFullyOpened() {

@@ -34,6 +34,18 @@ location mappings.
 This subcommand is available only to the console and operators. Non-operator
 players receive an operator-only error.
 
+## `/advent last`
+
+Displays the oldest reached door that has not been opened and the number of
+unopened reached doors.
+
+```text
+/advent last
+```
+
+If every reached door is already open, the command reports that no reached
+door remains unopened.
+
 ## `/advent edit`
 
 Player inventory reward editing is restricted to operators.
@@ -61,20 +73,20 @@ Removes all configured commands from a door.
 /advent edit 12 clearcmds
 ```
 
-## `/advent edit <day> add`
+## `/advent edit <day> additem`
 
 Adds the item currently in the operator's main hand to a door.
 
 ```text
-/advent edit 12 add
+/advent edit 12 additem
 ```
 
-## `/advent edit <day> clear`
+## `/advent edit <day> clearitems`
 
 Removes all ItemStack rewards from a door.
 
 ```text
-/advent edit 12 clear
+/advent edit 12 clearitems
 ```
 
 ## `/advent edit <day> addlocation`

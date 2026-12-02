@@ -10,6 +10,8 @@ import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import de.groovybyte.spigot.xcraftadvent.entity.CalendarState;
+import java.util.OptionalInt;
 
 public final class Messages {
 
@@ -33,7 +35,10 @@ public final class Messages {
     public final static String MSG_WRONG_TIME = "Du kannst den Adventskalender nicht mehr öffnen.";
     public final static String MSG_WRONG_GAMEMODE = "Du solltest die Türchen nur im Survival-Modus öffnen.";
     public final static String MSG_UNOPENED_DOORS = "Du hast noch ungeöffnete Kalendertürchen.";
+    public final static String MSG_NO_UNOPENED_DOORS = "Du hast keine ungeöffneten Kalendertürchen.";
     public final static String MSG_COMMAND_INFO = "Du kannst den Adventskalender mit /advent öffnen.";
+    public final static String MSG_UNOPENED_DOORS_COUNT =
+            "Das älteste ungeöffnete Türchen ist Nummer %d. Du hast noch %d Türchen zu öffnen.";
 
     private static BaseComponent prefixedMessage(BaseComponent message) {
         BaseComponent prefixedMessage = new TextComponent(PREFIX);
@@ -51,6 +56,22 @@ public final class Messages {
 
     public static void notifyAboutUnopenedDoors(CommandSender receiver) {
         send(receiver, new TextComponent(MSG_UNOPENED_DOORS + "\n" + MSG_COMMAND_INFO));
+    }
+
+    /**
+     * Sends a detailed unopened-door notification.
+     *
+     * @return true when at least one reached door is unopened
+     */
+    public static boolean notifyAboutUnopenedDoors(
+            CommandSender receiver, CalendarState calendar, int currentDay) {
+        OptionalInt firstDay = calendar.getFirstUnopenedDay(currentDay);
+        firstDay.ifPresent(day -> send(receiver, new TextComponent(
+                MSG_UNOPENED_DOORS
+                        + "\n"
+                        + String.format(MSG_UNOPENED_DOORS_COUNT,
+                        day, calendar.getNumberOfOpenableDays(currentDay)))));
+        return firstDay.isPresent();
     }
 
     /**

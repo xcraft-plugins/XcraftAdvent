@@ -128,7 +128,10 @@ public class CalendarService {
         // 2.0.0-alpha2 JAR) OR "calendar.show" (split permission).
         if (Permissions.canShowCalendar(player)) {
             if (calendarState.hasClosedDoors(dateChecker.getDayOfMonth())) {
-                Messages.notifyAboutUnopenedDoors(player);
+                Messages.notifyAboutUnopenedDoors(
+                        player,
+                        calendarState,
+                        dateChecker.getDayOfMonth());
 
                 if (player.getGameMode().equals(GameMode.SURVIVAL)) {
                     player.performCommand(XcraftAdvent.CALENDAR_COMMAND_LABEL);

@@ -21,6 +21,7 @@ import org.bukkit.entity.Player;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -71,15 +72,15 @@ public class CalendarCommandExecutor implements CommandExecutor {
                     switch (args[2].toLowerCase()) {
                         case "addcmd":
                             this.editor.addCommand(day,
-                                    Arrays.asList(args).subList(3, args.length).stream().collect(Collectors.joining(" ")));
+                                    String.join(" ", Arrays.asList(args).subList(3, args.length)));
                             break;
                         case "clearcmds":
                             this.editor.clearCommands(day);
                             break;
-                        case "add":
+                        case "additem":
                             this.editor.addItem(day, player.getInventory().getItemInMainHand());
                             break;
-                        case "clear":
+                        case "clearitems":
                             this.editor.clearItems(day);
                             break;
                         case "addlocation":
@@ -102,7 +103,7 @@ public class CalendarCommandExecutor implements CommandExecutor {
                     }
                 } catch (ArrayIndexOutOfBoundsException | NumberFormatException exception) {
                     this.message(player, "Error: " + exception.getMessage());
-                    this.message(player, "use \"edit [day] addcmd/clearcmds/add/clear/addlocation/clearlocations/test ([command])\"");
+                    this.message(player, "use \"edit [day] (addcmd/clearcmds/additem/clearitems/addlocation/clearlocations/test ([command]))\"");
                     return false;
                 }
             }
@@ -168,6 +169,20 @@ public class CalendarCommandExecutor implements CommandExecutor {
             return true;
         }
         if (sender instanceof Player player) {
+            if (args.length > 0 && args[0].equalsIgnoreCase("last")) {
+                Optional<CalendarState> optState = this.calendarRepository.getCalendar(player);
+                if (optState.isEmpty()) {
+                    this.message(player, Messages.MSG_WRONG_TIME);
+                    return true;
+                }
+                if (!Messages.notifyAboutUnopenedDoors(
+                        player,
+                        optState.get(),
+                        this.dateChecker.getDayOfMonth())) {
+                    this.message(player, Messages.MSG_NO_UNOPENED_DOORS);
+                }
+                return true;
+            }
             if (args.length > 0 && player.isOp()) {
                 if (this.opCommand(player, args)) {
                     return true;
