@@ -1,0 +1,41 @@
+# XcraftAdvent
+
+XcraftAdvent is a Spigot/Paper Advent calendar plugin for Minecraft 26.3+.
+
+## Requirements
+
+- JDK 25+
+- A Spigot-compatible server using the configured API version `26.3`
+
+## Building
+
+From the project root:
+
+```shell
+./gradlew clean jar
+```
+
+The `jar` task generates `plugin.yml`, compiles the plugin, and includes all root Markdown files in the final archive.
+
+The resulting plugin JAR is written to:
+
+```text
+build/libs/XCraftAdvent-<version>.jar
+```
+
+## Installation
+
+1. Build the plugin JAR.
+2. Copy the JAR to the server's `plugins/` directory.
+3. Start the server once to generate `plugins/XcraftAdvent/calendar.cfg`.
+4. Configure rewards and feature flags in `calendar.cfg`.
+5. Reload the configuration with `/advent reload`.
+
+Player open-status data is stored separately in `plugins/XcraftAdvent/players.data`.
+
+## Documentation
+
+- [Configuration format](CONFIGURATIONS.md)
+- [Permissions](PERMISSIONS.md)
+- [Commands](COMMANDS.md)
+- [Changelog](CHANGELOG.md)

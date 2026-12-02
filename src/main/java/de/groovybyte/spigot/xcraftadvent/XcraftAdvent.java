@@ -2,38 +2,37 @@ package de.groovybyte.spigot.xcraftadvent;
 
 import com.google.common.collect.ClassToInstanceMap;
 import com.google.common.collect.MutableClassToInstanceMap;
+import de.groovybyte.spigot.xcraftadvent.datechecker.DebugDateChecker;
+import de.groovybyte.spigot.xcraftadvent.datechecker.DefaultDateChecker;
+import de.groovybyte.spigot.xcraftadvent.datechecker.IDateChecker;
 import de.groovybyte.spigot.xcraftadvent.listener.CalendarCommandExecutor;
 import de.groovybyte.spigot.xcraftadvent.listener.ConnectionListener;
 import de.groovybyte.spigot.xcraftadvent.listener.DoorLocationListener;
 import de.groovybyte.spigot.xcraftadvent.listener.InventoryListener;
-import de.groovybyte.spigot.xcraftadvent.repository.CalendarLoader;
-import de.groovybyte.spigot.xcraftadvent.repository.ICalendarRepository;
+import de.groovybyte.spigot.xcraftadvent.service.CalendarLocationService;
+import de.groovybyte.spigot.xcraftadvent.utils.PluginScheduler;
+import org.bukkit.event.Listener;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.jspecify.annotations.Nullable;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.bukkit.event.Listener;
-import org.bukkit.plugin.java.JavaPlugin;
 
 public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
 
-    public final static boolean DEBUG = true;
     public final static String CALENDAR_COMMAND_LABEL = PluginConstants.COMMAND_LABEL;
 
     private final ClassToInstanceMap<Object> services = MutableClassToInstanceMap.create();
-    protected CalendarManager calendarManager;
 
     public XcraftAdvent() {
-        registerService(IDateChecker.class, DEBUG
-            ? new DebugDateChecker()
-            : new DefaultDateChecker()
-        );
     }
 
     @Override
-    public <S> S getService(Class<? extends S> serviceType) {
-        return (S) services.getInstance(serviceType);
+    public <S> @Nullable S getService(Class<? extends S> serviceType) {
+        return services.getInstance(serviceType);
     }
 
     /**
@@ -46,27 +45,43 @@ public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
 
     @Override
     public void onEnable() {
-        registerService(JavaPlugin.class, this);
         registerService(Logger.class, getLogger());
+        registerService(PluginScheduler.class, new PluginScheduler(this));
 
         File pluginFolder = this.getDataFolder();
         if (!pluginFolder.exists()) {
             pluginFolder.mkdirs();
         }
-        calendarManager = new CalendarManager(this,
-                new File(pluginFolder, "calendar.cfg"),
-                new File(pluginFolder, "players.data")
-        );
-        registerService(CalendarManager.class, calendarManager);
-        registerService(ICalendarRepository.class, new CalendarLoader(this, calendarManager));
 
-//        if (!DateChecker.isDecember()) {
-//            this.log(Level.WARNING, "this month is not december, the plugin will be disabled");
-//            this.getPluginLoader().disablePlugin(this);
-//            return;
-//        }
+        CalendarRewards calendarRewards = new CalendarRewards();
+        registerService(CalendarRewards.class, calendarRewards);
+        CalendarLocationService locationService =
+                new CalendarLocationService(calendarRewards);
+        registerService(CalendarLocationService.class, locationService);
+        PluginConfiguration pluginConfiguration = new PluginConfiguration(
+                new File(pluginFolder, "calendar.cfg"));
+        registerService(PluginConfiguration.class, pluginConfiguration);
+
         try {
-            calendarManager.load();
+            pluginConfiguration.load(this);
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException exception) {
+            getLogger().log(Level.WARNING, "IO error with save-file while loading: {0}", exception.getLocalizedMessage());
+        }
+
+        registerService(IDateChecker.class,
+                pluginConfiguration.isDebugEnabled()
+                        ? new DebugDateChecker()
+                        : new DefaultDateChecker());
+
+        CalendarEditor calendarEditor = new CalendarEditor(this);
+        registerService(CalendarEditor.class, calendarEditor);
+        CalendarRepository calendarRepository = new CalendarRepository(this,
+                new File(pluginFolder, "players.data"));
+        registerService(CalendarRepository.class, calendarRepository);
+        registerService(CalendarService.class, new CalendarService(this));
+
+        try {
+            calendarRepository.load();
         } catch (IOException exception) {
             getLogger().log(Level.WARNING, "IO error with save-file while loading: {0}", exception.getLocalizedMessage());
         }
@@ -75,9 +90,9 @@ public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
         registerEventListener(new ConnectionListener(this));
         registerEventListener(new DoorLocationListener(this));
 
-        CalendarCommandExecutor commandExecutor = new CalendarCommandExecutor(calendarManager, this);
+        CalendarCommandExecutor commandExecutor = new CalendarCommandExecutor(this);
         Objects.requireNonNull(this.getCommand(CALENDAR_COMMAND_LABEL))
-            .setExecutor(commandExecutor);
+                .setExecutor(commandExecutor);
     }
 
     private <L extends Listener> void registerEventListener(L listener) {
@@ -87,7 +102,8 @@ public final class XcraftAdvent extends JavaPlugin implements IServiceProvider {
     @Override
     public void onDisable() {
         try {
-            calendarManager.save();
+            getRequiredService(PluginConfiguration.class).save();
+            getRequiredService(CalendarRepository.class).save();
         } catch (IOException exception) {
             getLogger().log(Level.WARNING, "IO error with save-file while saving: {0}", exception.getLocalizedMessage());
         }
