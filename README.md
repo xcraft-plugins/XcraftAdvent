@@ -1,13 +1,10 @@
 # XcraftAdvent
 
-XcraftAdvent is a Spigot/Paper Advent calendar plugin for Minecraft 26.3.
-It displays 24 doors, grants configured rewards, persists each player's opened
-doors, and optionally connects rewards to real block locations.
+XcraftAdvent is a Spigot/Paper Advent calendar plugin for Minecraft 26.3+.
 
 ## Requirements
 
-- JDK 25
-- Gradle 9.9 through the included Gradle wrapper
+- JDK 25+
 - A Spigot-compatible server using the configured API version `26.3`
 
 ## Building
@@ -15,34 +12,16 @@ doors, and optionally connects rewards to real block locations.
 From the project root:
 
 ```shell
-./gradlew.bat clean jar
-```
-
-On a POSIX shell:
-
-```shell
 ./gradlew clean jar
 ```
 
-The `jar` task generates `plugin.yml`, compiles the plugin, and includes
-`CHANGELOG.md` in the final archive.
+The `jar` task generates `plugin.yml`, compiles the plugin, and includes all root Markdown files in the final archive.
 
 The resulting plugin JAR is written to:
 
 ```text
-build/libs/XCraftAdvent-2.0.0.jar
+build/libs/XCraftAdvent-<version>.jar
 ```
-
-Useful Gradle tasks:
-
-```shell
-./gradlew.bat test
-./gradlew.bat build
-./gradlew.bat spigotPlugin
-```
-
-`build` runs tests and creates the plugin JAR. `spigotPlugin` generates
-`build/resources/main/plugin.yml` from the ManaDrop configuration.
 
 ## Installation
 
